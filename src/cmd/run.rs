@@ -48,6 +48,7 @@ use settings::Settings;
 
 #[derive(Args, Debug, Clone)]
 pub struct RunArgs {
+    /// Model to run (a short name, Hugging Face repo, OCI reference, or local GGUF file).
     #[arg(value_name = "MODEL")]
     pub model: String,
     #[command(flatten)]
@@ -67,35 +68,27 @@ pub struct RunArgs {
     /// the local MODEL. Everything that fits stays on this machine.
     #[arg(long, value_name = "MODEL")]
     pub overflow_model: Option<String>,
-    /// Forwarded as Ollama's own top-level `think` field on every request
-    /// this sends (see cmd::serve::types's think_to_chat_template_kwargs) —
-    /// `--think false` disables a reasoning model's thinking block
-    /// entirely, `--think true` forces it on. Omitted (leaving the
-    /// model's own template default in effect) if not passed at all.
+    /// Control reasoning output: `--think false` disables a reasoning
+    /// model's thinking block, `--think true` forces it on. Uses the
+    /// model's default when omitted.
+    // Forwarded as Ollama's top-level `think` field (see cmd::serve::types::think_to_chat_template_kwargs).
     #[arg(long)]
     pub think: Option<bool>,
     /// Model variant, as opencode's `run --variant`: `none`, `thinking`
     /// or a level (see `llmman show`). Sent as `think`.
     #[arg(long, value_name = "VARIANT", conflicts_with = "think", value_parser = variant_parser())]
     pub variant: Option<String>,
-    /// Forwarded as `options.num_predict` (Ollama's own name for
-    /// llama-server's `max_tokens` — see opt_u32 in cmd::serve::ollama) on every
-    /// request this sends: a hard ceiling on how many tokens a single
-    /// reply may generate, regardless of *why* it might otherwise run
-    /// away (a real, no-stopping-condition-hit degenerate loop, observed
-    /// directly with qwen3.5:0.8b even with `--think false` and a
-    /// repeat_penalty already in effect — see this repo's own git history
-    /// — is not reliably preventable any other way). Omitted (no ceiling
-    /// at all, matching Ollama's own num_predict default of -1) if not
-    /// passed.
+    /// Stop each reply after this many tokens. No limit by default.
+    // Forwarded as `options.num_predict` (llama-server's `max_tokens`; see opt_u32 in
+    // cmd::serve::ollama). Acts as a hard cap against runaway generation loops.
     #[arg(long)]
     pub num_predict: Option<u32>,
-    /// Mirrors ollama's own `run --nowordwrap` — opts out of the
-    /// terminal-width word wrap in `wrap_write` below.
+    /// Disable word wrapping to the terminal width.
+    // Mirrors ollama's `run --nowordwrap` and opts out of `wrap_write` below.
     #[arg(long)]
     pub nowordwrap: bool,
-    /// Image generation models only (see `crate::imagegen`): output
-    /// width in pixels. Hidden, like ollama's own image flags.
+    /// Image generation models only: output width in pixels.
+    // See `crate::imagegen`. Hidden, like ollama's own image flags.
     #[arg(long, hide = true, default_value_t = 0)]
     pub width: u32,
     /// Image generation models only: output height in pixels.
@@ -1583,5 +1576,16 @@ d:\\path with\\spaces\\thirteen.WEBP some ending\n";
             out,
             "supercalifragilsupercalifragilisticexpialidocisticexpialidocious"
         );
+    }
+
+    #[test]
+    fn run_help_has_no_internal_paths() {
+        use clap::Args as _;
+        let mut cmd = RunArgs::augment_args(clap::Command::new("run"));
+        let help = cmd.render_long_help().to_string();
+        assert!(!help.contains("::"), "{help}");
+        assert!(!help.contains("wrap_write"), "{help}");
+        assert!(help.contains("<MODEL>"), "{help}");
+        assert!(help.contains("Model to run"), "{help}");
     }
 }

@@ -12861,3 +12861,12 @@ fn port_in_use_message_names_running_llmman_other_program_or_unclear_listener() 
         "{unclear_tls}"
     );
 }
+
+#[test]
+fn serve_help_has_no_internal_paths() {
+    use clap::Args as _;
+    let mut cmd = ServeArgs::augment_args(clap::Command::new("serve"));
+    let help = cmd.render_long_help().to_string();
+    assert!(!help.contains("::"), "{help}");
+    assert!(!help.contains("hardened_from"), "{help}");
+}
